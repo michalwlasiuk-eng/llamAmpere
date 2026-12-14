@@ -47,6 +47,18 @@ static void require(bool condition, const std::string & message) {
     }
 }
 
+static void set_env(const char * name, const char * value) {
+#ifdef _WIN32
+    _putenv_s(name, value ? value : "");
+#else
+    if (value) {
+        setenv(name, value, 1);
+    } else {
+        unsetenv(name);
+    }
+#endif
+}
+
 static void tensor_data(ggml_tensor * tensor, void * /*userdata*/) {
     std::mt19937 gen(std::hash<std::string>()(tensor->name));
     std::normal_distribution<float> dis(0.0f, 0.1f);
@@ -302,9 +314,9 @@ static int run_exact(llama_model * model, const sj_cfg & c, llama_pos N, const s
 // Returns the number of failed checks.
 static int run_noseal(llama_model * model, const sj_cfg & base, llama_pos N) {
     auto run = [&](const sj_cfg & c, const char * spec) {
-        if (spec) { setenv("LLAMA_SJKVARN_NOSEAL", spec, 1); } else { unsetenv("LLAMA_SJKVARN_NOSEAL"); }
+        set_env("LLAMA_SJKVARN_NOSEAL", spec);
         llama_context * ctx = make_ctx(model, c);
-        unsetenv("LLAMA_SJKVARN_NOSEAL");
+        set_env("LLAMA_SJKVARN_NOSEAL", nullptr);
         require(ctx != nullptr, "context");
         decode(ctx, 0, N, (int) g_ub);
         std::vector<float> l = decode(ctx, N, N + 200, 1, 3);

@@ -19,6 +19,14 @@ static_assert(LLAMA_DECODE_PHASE_UNKNOWN == LLAMA_DECODE_PHASE_AUTOMATIC, "UNKNO
 
 static int g_fail = 0;
 
+static void set_env(const char * name, const char * value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
 static void expect(bool ok, const char * name) {
     if (ok) {
         fprintf(stdout, "PASS %s\n", name);
@@ -204,9 +212,9 @@ int main(int argc, char ** argv) {
     }
 
     // one thread, so the two contexts take the same reduction order
-    setenv("OMP_NUM_THREADS", "1", 1);
-    setenv("OPENBLAS_NUM_THREADS", "1", 1);
-    setenv("MKL_NUM_THREADS", "1", 1);
+    set_env("OMP_NUM_THREADS", "1");
+    set_env("OPENBLAS_NUM_THREADS", "1");
+    set_env("MKL_NUM_THREADS", "1");
 
     llama_backend_init();
     llama_log_set([](ggml_log_level level, const char * text, void *) {

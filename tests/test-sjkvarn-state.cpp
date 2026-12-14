@@ -49,6 +49,10 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#include <intrin.h>
+#endif
+
 #if defined(__linux__)
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -63,6 +67,23 @@ static void require(bool condition, const std::string & message) {
     if (!condition) {
         throw std::runtime_error(message);
     }
+}
+
+static void set_env(const char * name, const char * value, int overwrite) {
+#ifdef _WIN32
+    (void) overwrite;
+    _putenv_s(name, value);
+#else
+    setenv(name, value, overwrite);
+#endif
+}
+
+static int popcount32(uint32_t x) {
+#ifdef _WIN32
+    return (int) __popcnt(x);
+#else
+    return (int) __builtin_popcount(x);
+#endif
 }
 
 static void tensor_data(ggml_tensor * tensor, void * /*userdata*/) {
@@ -1373,7 +1394,7 @@ static std::string write_transform(const char * dir, const char * name, uint32_t
     const uint32_t D = 256, H = 2;
     std::vector<float> had(D*D);
     for (uint32_t i = 0; i < D; ++i) for (uint32_t j = 0; j < D; ++j) {
-        had[i*D + j] = (__builtin_popcount(i & j) & 1 ? -1.0f : 1.0f) / 16.0f;
+        had[i*D + j] = (popcount32(i & j) & 1 ? -1.0f : 1.0f) / 16.0f;
     }
     std::mt19937 gen(seed);
     std::uniform_real_distribution<float> dis(0.5f, 2.0f);
@@ -1693,8 +1714,8 @@ static void ple_hash_pages_case(bool windowed = false, bool bounded = false, boo
                     }
                 }
             }
-            setenv("LLAMA_PLE_PREFETCH", "2", 1);
-            setenv("LLAMA_PLE_PF_MIN", "1", 1);
+            set_env("LLAMA_PLE_PREFETCH", "2", 1);
+            set_env("LLAMA_PLE_PF_MIN", "1", 1);
             std::vector<size_t> first_read = first_chunk;
             size_t expected_reads = 0;
             if (coalesced) {
@@ -1715,11 +1736,11 @@ static void ple_hash_pages_case(bool windowed = false, bool bounded = false, boo
                     }
                 }
             }
-            setenv("LLAMA_PLE_PF_MODE", coalesced ? "coalesce" : "fault", 1);
-            setenv("LLAMA_PLE_PF_AHEAD", coalesced || (windowed && !bounded) ? "0" : "1000000", 1);
-            setenv("LLAMA_PLE_PF_WINDOW_UBATCHES", bounded ? "1" : "0", 1);
-            setenv("LLAMA_PLE_PF_COLD_THREADS", "0", 1);
-            setenv("LLAMA_PLE_PF_POPULATE", std::to_string(populate).c_str(), 1);
+            set_env("LLAMA_PLE_PF_MODE", coalesced ? "coalesce" : "fault", 1);
+            set_env("LLAMA_PLE_PF_AHEAD", coalesced || (windowed && !bounded) ? "0" : "1000000", 1);
+            set_env("LLAMA_PLE_PF_WINDOW_UBATCHES", bounded ? "1" : "0", 1);
+            set_env("LLAMA_PLE_PF_COLD_THREADS", "0", 1);
+            set_env("LLAMA_PLE_PF_POPULATE", std::to_string(populate).c_str(), 1);
             std::string startup;
             llama_log_set([](ggml_log_level, const char * text, void * data) {
                 *static_cast<std::string *>(data) += text;
@@ -1895,11 +1916,11 @@ static void ple_wide_rows_case() {
         for (size_t i = 0; i < n_tokens; ++i) {
             tokens[i] = i;
         }
-        setenv("LLAMA_PLE_PREFETCH", "1", 1);
-        setenv("LLAMA_PLE_PF_MIN", "1", 1);
-        setenv("LLAMA_PLE_PF_MODE", "fault", 1);
-        setenv("LLAMA_PLE_PF_AHEAD", "1000000", 1);
-        setenv("LLAMA_PLE_PF_COLD_THREADS", "0", 1);
+        set_env("LLAMA_PLE_PREFETCH", "1", 1);
+        set_env("LLAMA_PLE_PF_MIN", "1", 1);
+        set_env("LLAMA_PLE_PF_MODE", "fault", 1);
+        set_env("LLAMA_PLE_PF_AHEAD", "1000000", 1);
+        set_env("LLAMA_PLE_PF_COLD_THREADS", "0", 1);
         auto & hp = model->hparams;
         require(!llama_ple_prefetch::create(*model, 0), "prefetch refuses a zero-token ubatch before starting readers");
         hp.ple_ngram_size = hp.ple_layer_multipliers.size() + 1;
@@ -1947,18 +1968,18 @@ static void ple_wide_rows_case() {
         table->data = static_cast<char *>(pages) + 128;
         for (const char * minimum : { "4294967296", "4294967297", "9223372036854775807", "9223372036854775808",
                 "999999999999999999999999999999999999999999999999999999999999999999" }) {
-            setenv("LLAMA_PLE_PF_MIN", minimum, 1);
+            set_env("LLAMA_PLE_PF_MIN", minimum, 1);
             auto short_call = llama_ple_prefetch::create(*model, n_tokens);
             require(short_call != nullptr, "prefetch with large minimum created");
             short_call->hint(tokens.data(), tokens.size(), 0);
             require(!short_call->consume(n_tokens, nullptr, 0), "prefetch minimum does not wrap into a short call");
         }
-        setenv("LLAMA_PLE_PF_MIN", "1", 1);
+        set_env("LLAMA_PLE_PF_MIN", "1", 1);
         for (const char * threads : { "-9223372036854775809", "-999999999999999999999999999999999999999999999999999999999999999999" }) {
-            setenv("LLAMA_PLE_PREFETCH", threads, 1);
+            set_env("LLAMA_PLE_PREFETCH", threads, 1);
             require(!llama_ple_prefetch::create(*model, n_tokens), "negative overflowing thread setting keeps prefetch off");
         }
-        setenv("LLAMA_PLE_PREFETCH", "1", 1);
+        set_env("LLAMA_PLE_PREFETCH", "1", 1);
         auto pf = llama_ple_prefetch::create(*model, n_tokens);
         require(pf != nullptr, "wide row page prefetch created");
         pf->hint(tokens.data(), tokens.size(), 0);
@@ -2013,15 +2034,15 @@ static void ple_cold_recheck_case() {
     model.hparams.ple_head_offsets[0] = 0;
     std::vector<llama_token> tokens(512, 0);
     std::fill(tokens.begin() + 256, tokens.end(), 1);
-    setenv("LLAMA_PLE_PREFETCH", "1", 1);
-    setenv("LLAMA_PLE_PF_MIN", "1", 1);
-    setenv("LLAMA_PLE_PF_MODE", "fault", 1);
-    setenv("LLAMA_PLE_PF_AHEAD", "1000000", 1);
+    set_env("LLAMA_PLE_PREFETCH", "1", 1);
+    set_env("LLAMA_PLE_PF_MIN", "1", 1);
+    set_env("LLAMA_PLE_PF_MODE", "fault", 1);
+    set_env("LLAMA_PLE_PF_AHEAD", "1000000", 1);
     for (int mode = 0; mode < 3; ++mode) {
         require(madvise(pages, size, MADV_DONTNEED) == 0, "reset anonymous page residency");
         *(volatile char *) pages = 0;
-        setenv("LLAMA_PLE_PF_RECHECK", mode == 0 ? "0" : "1", 1);
-        setenv("LLAMA_PLE_PF_COLD_THREADS", mode == 2 ? "0" : "2", 1);
+        set_env("LLAMA_PLE_PF_RECHECK", mode == 0 ? "0" : "1", 1);
+        set_env("LLAMA_PLE_PF_COLD_THREADS", mode == 2 ? "0" : "2", 1);
         std::atomic<int> boosts{0};
         llama_log_set([](ggml_log_level, const char * text, void * data) {
             if (strstr(text, "[PLEPF] cold table") && strstr(text, "readers at chunk 1")) {

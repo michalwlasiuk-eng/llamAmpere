@@ -52,6 +52,7 @@
 #include <memory>
 #include <limits>
 #include <mutex>
+#include <numeric>
 #include <random>
 #include <regex>
 #include <set>
@@ -48940,7 +48941,11 @@ static void usage(char ** argv) {
 // scale, int8 round trip per (token, 512 slice)) at N = 1-9, 16, 17, 22, 24, 25, 32, 33, 512 (shape up/down: N <= 32), with 128-row
 // slabs (8 slabs). N <= 32 also repeats the compute (GGML_TEST_AIT_REPEAT, default 8) and needs bitwise equal outputs.
 static int run_ait_check(const char * dir) {
+#ifdef _WIN32
+    _putenv_s("GGML_CUDA_AIT_SLAB_MIB", "1");
+#else
     setenv("GGML_CUDA_AIT_SLAB_MIB", "1", 1);
+#endif
     ggml_backend_load_all();
     ggml_backend_dev_t dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
     if (!dev) { fprintf(stderr, "ait: no GPU backend\n"); return 1; }

@@ -654,6 +654,8 @@ if (BUILD_SHARED_LIBS)
             C_VISIBILITY_PRESET hidden
             CXX_VISIBILITY_PRESET hidden
         )
+        # tests link internal helpers that a .so exports by default but a DLL does not
+        set_target_properties(${target} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
         target_compile_definitions(${target} PRIVATE GGML_BUILD)
         target_compile_definitions(${target} PUBLIC  GGML_SHARED)
     endforeach()

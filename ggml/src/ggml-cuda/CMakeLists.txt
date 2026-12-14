@@ -321,4 +321,6 @@ if (MSVC)
     if (TARGET ggml-cpu AND NOT GGML_BACKEND_DL)
         set_target_properties(ggml-cpu PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
     endif()
+    # test-moe-cache calls the internal ggml_cuda_moe_cache_swap_async_test hook
+    set_target_properties(ggml-cuda PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 endif()

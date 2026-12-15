@@ -23,6 +23,12 @@
 #include <unordered_map>
 #include <vector>
 
+#if defined(_WIN32)
+#define strcasecmp _stricmp
+#else
+#include <strings.h>
+#endif
+
 static ggml_type parse_type(const std::string & s) {
     ggml_type t = ai4_v3_parse_type(s.c_str());
     if (t != GGML_TYPE_COUNT) return t;

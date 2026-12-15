@@ -6,6 +6,7 @@
 #include <array>
 #include <fstream>
 #include <iterator>
+#include <vector>
 
 #include "chat-tts-norm.h"
 #include "json.h"

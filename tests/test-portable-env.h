@@ -4,10 +4,9 @@
 
 #include <cstdlib>
 
-#if defined(_WIN32) && !defined(__MINGW32__)
-static inline int setenv(const char * name, const char * value, int) { return _putenv_s(name, value); }
-static inline int unsetenv(const char * name) { return _putenv_s(name, ""); }
-#endif
+// this fork's ggml.h already provides the Windows setenv/unsetenv shim;
+// defining them here too collides with it (C2084/C2371)
+#include "ggml.h"
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #include <intrin.h>

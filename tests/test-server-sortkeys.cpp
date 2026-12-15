@@ -7,11 +7,6 @@
 #include <stdexcept>
 #include <string>
 
-#ifdef _WIN32
-#include <stdlib.h>
-static int setenv(const char * name, const char * value, int) { return _putenv_s(name, value); }
-#endif
-
 static int g_failures = 0;
 
 #define CHECK(cond, ...)                                         \

@@ -5457,6 +5457,7 @@ static bool run_device_host_budget() {
     return ok;
 }
 
+#if defined(__linux__)
 // Reading this process's pagemap reveals present bits without touching the
 // advised mapping. PFN access is unnecessary. The mapping remains readable.
 #if defined(__linux__)
@@ -5795,6 +5796,7 @@ static bool run_device_adaptation(ggml_backend_t gpu, ggml_backend_t cpu, log_ca
     }
     return ok;
 }
+#endif
 
 #if defined(GGML_CUDA) && defined(__linux__)
 static bool run_permanent_device_table(ggml_backend_t gpu, ggml_backend_t cpu, log_capture & capture) {
@@ -9240,8 +9242,11 @@ int main(int argc, char ** argv) {
         const char * previous = getenv("GGML_MOE_CACHE_DEVICE_PUBLISH_ASYNC");
         const std::string saved = previous ? previous : "";
         set_env("GGML_MOE_CACHE_DEVICE_PUBLISH_ASYNC", "1");
-        bool ok = provider_is_cuda && run_device_adaptation(gpu, cpu, capture, true, false, true);
+        bool ok = true;
+#if defined(__linux__)
+        ok = provider_is_cuda && run_device_adaptation(gpu, cpu, capture, true, false, true);
         ok &= capture.get().find("publish_async=1") != std::string::npos;
+#endif
         ok &= provider_is_cuda && run_device_adaptation_starvation(gpu, cpu, capture);
         set_env("GGML_MOE_CACHE_DEVICE_PUBLISH_ASYNC", previous ? saved.c_str() : nullptr);
         ggml_backend_free(gpu);
@@ -9574,21 +9579,25 @@ int main(int argc, char ** argv) {
     ok &= run_optional(provider_is_cuda, "cache-device-host-budget", [&] {
         return run_device_host_budget();
     });
+#if defined(__linux__)
     ok &= run_optional(provider_is_cuda, "cache-device-adaptation", [&] {
         return run_device_adaptation(gpu, cpu, capture);
     });
     ok &= run_optional(provider_is_cuda, "cache-device-adaptation-tuning", [&] {
         return run_device_adaptation(gpu, cpu, capture, true, false, true);
     });
+#endif
     ok &= run_optional(provider_is_cuda, "cache-device-adaptation-starvation", [&] {
         return run_device_adaptation_starvation(gpu, cpu, capture);
     });
+#if defined(__linux__)
     ok &= run_optional(provider_is_cuda, "cache-device-capture", [&] {
         return run_device_adaptation(gpu, cpu, capture, true);
     });
     ok &= run_optional(provider_is_cuda, "cache-device-source-reuse", [&] {
         return run_device_adaptation(gpu, cpu, capture, true, true);
     });
+#endif
     ok &= run_optional(provider_is_cuda, "cache-device-argsort-view", [&] {
         return run_device_argsort_view(gpu, cpu, weights, capture);
     });

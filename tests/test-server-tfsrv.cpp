@@ -12,12 +12,6 @@
 #include <string>
 #include <vector>
 
-#ifdef _WIN32
-#include <stdlib.h>
-static int setenv(const char * name, const char * value, int) { return _putenv_s(name, value); }
-static int unsetenv(const char * name) { return _putenv_s(name, ""); }
-#endif
-
 static int g_failures = 0;
 static int g_checks   = 0;
 

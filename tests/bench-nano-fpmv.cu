@@ -381,9 +381,12 @@ int main(int argc, char ** argv) {
     CUDA_CK(cudaGetDevice(&dev));
     cudaDeviceProp prop;
     CUDA_CK(cudaGetDeviceProperties(&prop, dev));
+    // CUDA 13 removed cudaDeviceProp::memoryClockRate; the attribute query works on 12 and 13
+    int mem_clock_khz = 0;
+    CUDA_CK(cudaDeviceGetAttribute(&mem_clock_khz, cudaDevAttrMemoryClockRate, dev));
     std::printf("bench-nano-fpmv: GPU=%s cc=%d.%d SMs=%d memClk=%dMHz bus=%dbit iters=%d\n",
             prop.name, prop.major, prop.minor, prop.multiProcessorCount,
-            prop.memoryClockRate / 1000, prop.memoryBusWidth, iters);
+            mem_clock_khz / 1000, prop.memoryBusWidth, iters);
 
     cudaStream_t stream = nullptr;
     CUDA_CK(cudaStreamCreate(&stream));

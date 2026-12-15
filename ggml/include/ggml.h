@@ -1,5 +1,11 @@
 #pragma once
 
+#ifdef _WIN32
+#include <stdlib.h>
+static int setenv(const char * name, const char * value, int overwrite) { return _putenv_s(name, value); }
+static void unsetenv(const char * name) { _putenv_s(name, ""); }
+#endif
+
 #ifdef GGML_SHARED
 #    if defined(_WIN32) && !defined(__MINGW32__)
 #        ifdef GGML_BUILD

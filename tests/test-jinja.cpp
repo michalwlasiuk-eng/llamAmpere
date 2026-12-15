@@ -3,6 +3,7 @@
 #include <future>
 #include <random>
 #include <cstdlib>
+#include <vector>
 
 #include "chat-tts-norm.h"
 #include "json.h"

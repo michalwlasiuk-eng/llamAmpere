@@ -562,6 +562,7 @@ static void plan_lines(ggml_backend_dev_t dev, const arm_def & arm, int & n_fail
     }
 }
 
+#ifndef _WIN32
 static int child_main(const arm_def & arm, int out_fd) {
     if (arm.env) {
         setenv("GGML_CUDA_PREFILL_KV_MIB", arm.env, 1);
@@ -705,6 +706,7 @@ static int child_main(const arm_def & arm, int out_fd) {
     fflush(stdout);
     return n_fail == 0 ? 0 : 1;
 }
+#endif
 
 int main() {
 #ifdef _WIN32

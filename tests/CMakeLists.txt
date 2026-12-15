@@ -980,7 +980,9 @@ llama_build_and_test(test-mtmd-c-api.c  LABEL behavior  LINK mtmd)
 
 llama_build_and_test(test-mtmd-impl.cpp  LABEL behavior  LINK mtmd)
 
-llama_build_and_test(test-mtmd-model.cpp  LABEL "behavior backend"  LINK mtmd)
+# v0.9 ships this test from upstream 04a0341f2 (Dec 6) but tools/mtmd is at 5c008e000 (Nov 14):
+# projector types and mtmd_gen_inp fields it uses do not exist in this tree (fails on all platforms)
+# llama_build_and_test(test-mtmd-model.cpp  LABEL "behavior backend"  LINK mtmd)
 
 llama_build_and_test(test-vision-dyn-vram.cpp  LABEL behavior  LINK mtmd llama-common)
 # GGUF model data fetcher library for tests that need real model metadata

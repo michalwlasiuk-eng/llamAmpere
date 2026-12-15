@@ -134,6 +134,8 @@ set_property(SOURCE ../vendor/hash/sha256/sha256.c APPEND
 
 if (BUILD_SHARED_LIBS)
     set_target_properties(llama PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    # tests link internal C++ methods that a .so exports by default but a DLL does not
+    set_target_properties(llama PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
     target_compile_definitions(llama PRIVATE LLAMA_BUILD)
     target_compile_definitions(llama PUBLIC  LLAMA_SHARED)
 endif()

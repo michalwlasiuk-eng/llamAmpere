@@ -1085,6 +1085,7 @@ static void test(void) {
         assert(llama_context_default_params().moe_skip_tail == 0);
     }
 
+#ifndef _WIN32
     {
         // The budget has its own enable; no implicit route-rank cutoff.
         common_params defaults;
@@ -1146,6 +1147,7 @@ static void test(void) {
             assert(!common_params_parse(args_budget.size(), list_str_to_char(args_budget).data(), invalid, LLAMA_EXAMPLE_SERVER));
         }
     }
+#endif
 
     {
         auto parse_skip = [&](std::vector<std::string> args) {
@@ -1187,6 +1189,7 @@ static void test(void) {
         assert(!common_context_params_to_llama(off).moe_skip_mass && off.moe_cache.skip_tail == 0);
         auto legacy_off = parse_skip({"binary_name", "--moe-skip-tail", "7", "--moe-skip", "off"});
         assert(legacy_off.moe_cache.skip_tail == 0);
+#ifndef _WIN32
         setenv("LLAMA_ARG_MOE_SKIP", "on", 1);
         assert(parse_skip({"binary_name"}).moe_cache.skip_budget == 0.15f);
         assert(parse_skip({"binary_name", "--moe-skip", "off"}).moe_cache.skip_budget == 0);
@@ -1194,12 +1197,15 @@ static void test(void) {
         assert(parse_skip({"binary_name"}).moe_cache.skip_budget == 0);
         assert(parse_skip({"binary_name", "--moe-skip"}).moe_cache.skip_budget == 0.15f);
         unsetenv("LLAMA_ARG_MOE_SKIP");
+#endif
         args = {"binary_name", "--moe-skip", "bad"};
         common_params invalid;
         assert(!common_params_parse(args.size(), list_str_to_char(args).data(), invalid, LLAMA_EXAMPLE_SERVER));
+#ifndef _WIN32
         unsetenv("GGML_MOE_SKIP_POLICY");
         unsetenv("GGML_MOE_SKIP_THRESHOLD");
         unsetenv("GGML_MOE_SKIP_RANK_FLOOR");
+#endif
     }
 
 #ifndef _WIN32

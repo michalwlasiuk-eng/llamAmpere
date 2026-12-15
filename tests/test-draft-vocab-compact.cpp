@@ -52,6 +52,18 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#include <intrin.h>
+#endif
+
+static int popcount32(uint32_t x) {
+#ifdef _WIN32
+    return (int) __popcnt(x);
+#else
+    return (int) __builtin_popcount(x);
+#endif
+}
+
 static int g_fail = 0;
 
 static void check(bool ok, const char * what) {
@@ -77,7 +89,7 @@ static std::vector<float> sylvester128() {
     const float s = 1.0f / sqrtf(128.0f);
     for (int i = 0; i < 128; ++i) {
         for (int r = 0; r < 128; ++r) {
-            h[i * 128 + r] = (__builtin_popcount(i & r) & 1) ? -s : s;
+            h[i * 128 + r] = (popcount32(i & r) & 1) ? -s : s;
         }
     }
     return h;

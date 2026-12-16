@@ -808,6 +808,10 @@ bool llama_kv_tier_runtime::evaluate(
         if (dtotal > 0) {
             e.total_vram = int64_t(dtotal);
         }
+        // The post-load margin can tighten below the attach-time baseline (draft model, compute buffers).
+        // Calibrate against the tighter of the two, else a partial explicit --kv-gpu-tokens ceiling keeps
+        // the nominal reserve above live free VRAM and Stage 1 deadlocks at its boot groups (GH #236).
+        const int64_t eff_baseline_free = std::min(e.baseline_free, int64_t(dfree));
 
         const uint32_t clamped_need = std::min(std::max(groups_needed, e.mapped_groups), e.total_records);
         const uint32_t u_per_rec    = std::max<uint32_t>(1u, e.spec.record_cells / std::max<uint32_t>(1u, e.spec.unit_cells));
@@ -869,7 +873,7 @@ bool llama_kv_tier_runtime::evaluate(
                 ? int64_t(st.vmm_mapped - size_t(n_sealed_records) * size_t(rec_bytes_total))
                 : 0;
         int64_t eff_res_now = 0, eff_span_now = 0;
-        llama_kv_tier_vram_band(cfg.reserve_mib << 20, 1024ll << 20, e.baseline_free,
+        llama_kv_tier_vram_band(cfg.reserve_mib << 20, 1024ll << 20, eff_baseline_free,
                 e.total_vram, cfg.headless, &eff_res_now, &eff_span_now);
         const int64_t kv_cap_now = kv_size_cells > 0
                 ? kv_size_cells
@@ -877,8 +881,17 @@ bool llama_kv_tier_runtime::evaluate(
         const bool full_gpu_now = e.explicit_full_gpu_kv ||
                 (e.has_hot_ceiling && e.hot_ceiling_explicit && kv_cap_now > 0 && e.hot_ceiling_cells >= kv_cap_now);
         int64_t eff_hyst_now = std::max<int64_t>(0, cfg.hysteresis_mib) << 20;
-        llama_kv_tier_calibrate_triggers(eff_res_now, eff_hyst_now, e.baseline_free, full_gpu_now,
+        llama_kv_tier_calibrate_triggers(eff_res_now, eff_hyst_now, eff_baseline_free, full_gpu_now,
                 &eff_res_now, &eff_hyst_now);
+        // Keep the backend VMM growth guard in sync with the calibrated reserve, else Stage 1 growth
+        // stays blocked by the attach-time hard cap even after the controller relaxes it.
+        if (eff_res_now > 0) {
+            auto res_fn = reinterpret_cast<kv_tier_set_reserve_fn>(
+                    kv_tier_proc(e.dev, "ggml_backend_cuda_kv_tier_set_hard_reserve"));
+            if (res_fn) {
+                res_fn(e.buf, size_t(eff_res_now));
+            }
+        }
         const int64_t cur_headroom = std::max<int64_t>(0, int64_t(dfree) - eff_res_now);
 
         llama_kv_tier_step_in in;
@@ -888,7 +901,7 @@ bool llama_kv_tier_runtime::evaluate(
         in.headless                  = cfg.headless;
         in.free_vram_bytes           = int64_t(dfree);
         in.total_vram_bytes          = e.total_vram;
-        in.baseline_free_bytes       = e.baseline_free;
+        in.baseline_free_bytes       = eff_baseline_free;
         in.reserve_bytes             = cfg.reserve_mib << 20;
         in.pressure_span_bytes       = 1024ll << 20;
         in.hysteresis_bytes          = cfg.hysteresis_mib << 20;
